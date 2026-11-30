@@ -1,0 +1,6 @@
+{
+  "name": "Titan Breach: ODM Frontier",
+  "description": "High-speed 3D ODM gear combat game in a walled frontier district with dual grapple cables, gas boost, blade durability, resupply stations, and Titan nape executions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
