@@ -7,6 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/titan-breach-odm-frontier/',
     plugins: [
       react(),
       tailwindcss(),
@@ -20,7 +21,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: '/titan-breach-odm-frontier/',
           name: 'Titan Breach: ODM Frontier',
           short_name: 'TitanBreach',
           description:
@@ -28,23 +29,23 @@ export default defineConfig(() => {
           theme_color: '#0c0a09',
           background_color: '#0c0a09',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: '/titan-breach-odm-frontier/',
+          scope: '/titan-breach-odm-frontier/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/titan-breach-odm-frontier/pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/titan-breach-odm-frontier/pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/titan-breach-odm-frontier/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
