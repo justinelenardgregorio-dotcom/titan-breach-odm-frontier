@@ -28,6 +28,28 @@ export interface ProceduralTextureSet {
   dispose: () => void;
 }
 
+function fillRoundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
 function configureTexture(
   canvas: HTMLCanvasElement,
   repeatX: number,
@@ -128,7 +150,6 @@ function createRoughnessFromHeight(
 
   for (let i = 0; i < srcData.length; i += 4) {
     const luma = srcData[i] / 255;
-    // Higher ridges (polished cobble tops) are smoother; recessed crevices are rougher
     const rough = THREE.MathUtils.lerp(maxRough, minRough, luma);
     const val = Math.round(THREE.MathUtils.clamp(rough, 0, 1) * 255);
     dst[i] = val;
@@ -163,7 +184,6 @@ function createCloakTexture(regiment: RegimentId, maxAnisotropy: number): THREE.
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Heavy wool twill weave + subtle weathering creases
   for (let y = 0; y < 512; y += 3) {
     ctx.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
     ctx.fillRect(0, y, 512, 1);
@@ -173,7 +193,6 @@ function createCloakTexture(regiment: RegimentId, maxAnisotropy: number): THREE.
     ctx.fillRect(x, 0, 2, 512);
   }
 
-  // Fold shading near sides
   const sideShade = ctx.createLinearGradient(0, 0, 512, 0);
   sideShade.addColorStop(0, 'rgba(0,0,0,0.28)');
   sideShade.addColorStop(0.18, 'rgba(0,0,0,0.02)');
@@ -188,7 +207,6 @@ function createCloakTexture(regiment: RegimentId, maxAnisotropy: number): THREE.
     ctx.lineWidth = 12;
     ctx.strokeRect(14, 14, 484, 484);
   } else {
-    // Stitched hem border
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.setLineDash([8, 6]);
     ctx.lineWidth = 3;
@@ -196,7 +214,6 @@ function createCloakTexture(regiment: RegimentId, maxAnisotropy: number): THREE.
     ctx.setLineDash([]);
   }
 
-  // Embroidered Shield Emblem
   const cx = 256;
   const cy = 228;
   ctx.save();
@@ -292,7 +309,6 @@ function createCloakTexture(regiment: RegimentId, maxAnisotropy: number): THREE.
 }
 
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
-  // 1. Anime 4-Step Ramp (kept available for subtle rim/cell elements)
   const rampBytes = new Uint8Array([96, 152, 214, 255]);
   const animeToonRamp = new THREE.DataTexture(rampBytes, 4, 1, THREE.RedFormat);
   animeToonRamp.minFilter = THREE.NearestFilter;
@@ -300,7 +316,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   animeToonRamp.generateMipmaps = false;
   animeToonRamp.needsUpdate = true;
 
-  // 2. Brushed Ultrahard Snap-Blade Steel
   const bladeCanvas = document.createElement('canvas');
   bladeCanvas.width = 256;
   bladeCanvas.height = 64;
@@ -326,7 +341,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const bladeSteel = configureTexture(bladeCanvas, 1, 1, maxAnisotropy, true);
 
-  // 3. Detailed Cobblestone Street + Height/Normal + Roughness
   const cobbleCanvas = document.createElement('canvas');
   cobbleCanvas.width = 512;
   cobbleCanvas.height = 512;
@@ -369,8 +383,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       stoneGrad.addColorStop(0.75, `rgb(${shade + warm}, ${shade + moss}, ${shade - 6})`);
       stoneGrad.addColorStop(1, `rgb(${shade - 22}, ${shade - 24}, ${shade - 26})`);
       cCtx.fillStyle = stoneGrad;
-      cCtx.beginPath();
-      cCtx.roundRect(x, y, w, h, 7);
+      fillRoundRectPath(cCtx, x, y, w, h, 7);
       cCtx.fill();
 
       const hGrad = chCtx.createRadialGradient(
@@ -386,8 +399,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       hGrad.addColorStop(0.8, 'rgb(145,145,145)');
       hGrad.addColorStop(1, 'rgb(40,40,40)');
       chCtx.fillStyle = hGrad;
-      chCtx.beginPath();
-      chCtx.roundRect(x, y, w, h, 7);
+      fillRoundRectPath(chCtx, x, y, w, h, 7);
       chCtx.fill();
     }
   }
@@ -395,7 +407,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const cobbleNormal = createNormalMapFromCanvas(cobbleHeight, 28, 28, maxAnisotropy, 3.2);
   const cobbleRoughness = createRoughnessFromHeight(cobbleHeight, 28, 28, maxAnisotropy, 0.36, 0.95);
 
-  // 4. Natural Meadow Grass + Normal Map
   const grassCanvas = document.createElement('canvas');
   grassCanvas.width = 512;
   grassCanvas.height = 512;
@@ -407,7 +418,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     const y = (i * 139) % 512;
     const v = 46 + (i % 44);
     if (i % 9 === 0) {
-      gCtx.fillStyle = `rgb(${v + 18}, ${v + 14}, ${v - 14})`; // dry straw / soil speckle
+      gCtx.fillStyle = `rgb(${v + 18}, ${v + 14}, ${v - 14})`;
     } else {
       gCtx.fillStyle = `rgb(${v - 4}, ${v + 20}, ${v - 16})`;
     }
@@ -416,7 +427,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const grass = configureTexture(grassCanvas, 34, 34, maxAnisotropy, true);
   const grassNormal = createNormalMapFromCanvas(grassCanvas, 34, 34, maxAnisotropy, 1.8);
 
-  // 5. Monumental Chiseled Stone Masonry + Normal Map
   const wallCanvas = document.createElement('canvas');
   wallCanvas.width = 512;
   wallCanvas.height = 512;
@@ -447,7 +457,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
       wCtx.fillStyle = `rgb(${base + 5}, ${base + 1}, ${base - 6})`;
       wCtx.fillRect(bx, by, bw, bh);
-      // Weathering grime & moss streaks
       wCtx.fillStyle = hash % 5 === 0 ? 'rgba(46, 58, 36, 0.22)' : 'rgba(24, 22, 20, 0.16)';
       wCtx.fillRect(bx + 4, by + 2, bw - 8, 7);
 
@@ -462,7 +471,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const wallMasonry = configureTexture(wallCanvas, 6, 3, maxAnisotropy, true);
   const wallNormal = createNormalMapFromCanvas(wallHeight, 6, 3, maxAnisotropy, 2.8);
 
-  // 6. Half-Timbered Stucco Plaster + Wood Beams + Leaded Glass Windows + Normal Map
   const timberCanvas = document.createElement('canvas');
   timberCanvas.width = 512;
   timberCanvas.height = 512;
@@ -486,7 +494,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     thCtx.fillRect(x, y, 3, 3);
   }
 
-  // Dark Oak Timber Beams (protruding in height map!)
   const drawBeam = (x: number, y: number, w: number, h: number) => {
     tCtx.fillStyle = '#382518';
     tCtx.fillRect(x, y, w, h);
@@ -527,7 +534,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     tCtx.fillRect(wx + 20, wy, 4, 76);
     tCtx.fillRect(wx, wy + 34, 44, 4);
 
-    // Window glass recessed in height map
     thCtx.fillStyle = '#303030';
     thCtx.fillRect(wx, wy, 44, 76);
     thCtx.fillStyle = '#f0f0f0';
@@ -537,7 +543,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const halfTimber = configureTexture(timberCanvas, 1, 1, maxAnisotropy, true);
   const halfTimberNormal = createNormalMapFromCanvas(timberHeight, 1, 1, maxAnisotropy, 2.5);
 
-  // 7. Terracotta Shingle Roof Tiles + Normal Map
   const roofCanvas = document.createElement('canvas');
   roofCanvas.width = 256;
   roofCanvas.height = 256;
@@ -580,7 +585,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const roofTiles = configureTexture(roofCanvas, 3, 3, maxAnisotropy, true);
   const roofNormal = createNormalMapFromCanvas(roofHeight, 3, 3, maxAnisotropy, 3.0);
 
-  // 8. Giant Redwood Tree Bark + Normal Map
   const barkCanvas = document.createElement('canvas');
   barkCanvas.width = 256;
   barkCanvas.height = 512;
@@ -604,7 +608,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const treeBark = configureTexture(barkCanvas, 3, 4, maxAnisotropy, true);
   const treeBarkNormal = createNormalMapFromCanvas(barkCanvas, 3, 4, maxAnisotropy, 3.4);
 
-  // 9. Rich Mottled Foliage Canopy Texture
   const leafCanvas = document.createElement('canvas');
   leafCanvas.width = 256;
   leafCanvas.height = 256;
@@ -622,7 +625,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const foliageCanopy = configureTexture(leafCanvas, 2, 2, maxAnisotropy, true);
 
-  // 10. Realistic Titan Skin & Colossal Exposed Muscle Maps
   const titanCanvas = document.createElement('canvas');
   titanCanvas.width = 256;
   titanCanvas.height = 256;
@@ -663,7 +665,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const colossalMuscle = configureTexture(muscleCanvas, 2, 2, maxAnisotropy, true);
   const colossalMuscleNormal = createNormalMapFromCanvas(muscleCanvas, 2, 2, maxAnisotropy, 3.2);
 
-  // 11. Subtle Woven Cloth Normal Map for Scout Uniforms
   const clothCanvas = document.createElement('canvas');
   clothCanvas.width = 128;
   clothCanvas.height = 128;
@@ -680,7 +681,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   }
   const clothNormal = createNormalMapFromCanvas(clothCanvas, 4, 4, maxAnisotropy, 1.3);
 
-  // 12. Soft Radial Contact Shadow Texture
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = 128;
   shadowCanvas.height = 128;

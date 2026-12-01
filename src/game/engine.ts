@@ -64,6 +64,27 @@ interface Particle {
   color: THREE.Color;
 }
 
+function disposeObjectTree(root: THREE.Object3D): void {
+  const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+      disposedGeos.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
+    if (mesh.material) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          m.dispose();
+        }
+      }
+    }
+  });
+}
+
 function rayIntersectAABB(
   origin: THREE.Vector3,
   dir: THREE.Vector3,
@@ -134,6 +155,7 @@ export class OdmGameEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private envTexture: THREE.Texture | null = null;
   private isSoftwareGl: boolean;
   private textures: ProceduralTextureSet;
   private worldGroup: THREE.Group;
@@ -199,7 +221,7 @@ export class OdmGameEngine {
   // Progression & Expedition / Castle Siege
   private wave = 1;
   private maxWaves = 5;
-  private expeditionStage = 1; // 1 = Checkpoint 1, 2 = Checkpoint 2, 3 = Protect Utgard Castle
+  private expeditionStage = 1;
   private bossTitan: TitanInstance | null = null;
   private castleHp = 0;
   private castleMaxHp = 500;
@@ -298,7 +320,7 @@ export class OdmGameEngine {
         if (!Number.isNaN(parsedV)) this.serumVials = Math.max(0, Math.min(3, parsedV));
       }
     } catch {
-      // ignore
+      // ignore storage access issues
     }
 
     this.isSoftwareGl = (() => {
@@ -335,12 +357,16 @@ export class OdmGameEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x52393d);
+    this.scene.fog = new THREE.FogExp2(0x8b5748, 0.0024);
 
     const aspect = (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight);
     this.camera = new THREE.PerspectiveCamera(75, aspect, 0.15, 860);
 
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    this.envTexture = pmremGenerator.fromScene(roomEnv, 0.04).texture;
+    this.scene.environment = this.envTexture;
+    roomEnv.dispose();
     pmremGenerator.dispose();
 
     const hemi = new THREE.HemisphereLight(0x9ab8d9, 0x4f3a2e, 0.74);
@@ -482,6 +508,30 @@ export class OdmGameEngine {
     this.startLoop();
   }
 
+  private safeRequestPointerLock(): void {
+    try {
+      const maybePromise = this.renderer.domElement.requestPointerLock?.() as unknown;
+      if (
+        maybePromise &&
+        typeof (maybePromise as Promise<void>).catch === 'function'
+      ) {
+        (maybePromise as Promise<void>).catch(() => {});
+      }
+    } catch {
+      // pointer lock is optional in iframes
+    }
+  }
+
+  private safeExitPointerLock(): void {
+    try {
+      if (document.pointerLockElement === this.renderer.domElement) {
+        document.exitPointerLock?.();
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   private rebuildWorld(mode: MissionMode): void {
     if (this.world.mode === mode) return;
     this.world.dispose();
@@ -518,6 +568,7 @@ export class OdmGameEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
     document.addEventListener('pointerlockchange', this.handlePointerLockChange);
 
     const canvas = this.renderer.domElement;
@@ -527,6 +578,16 @@ export class OdmGameEngine {
     canvas.addEventListener('contextmenu', this.handleContextMenu);
     canvas.addEventListener('webglcontextlost', this.handleContextLost);
   }
+
+  private handleWindowBlur = (): void => {
+    this.keys = {};
+    this.dragLooking = false;
+    this.touchBoostActive = false;
+    this.touchGrappleActive = false;
+    this.releaseHook('left');
+    this.releaseHook('right');
+    this.sound.updateGasBoost(false, 0);
+  };
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
@@ -563,11 +624,7 @@ export class OdmGameEngine {
     this.sound.unlock();
 
     if (!this.pointerLocked && !('ontouchstart' in window)) {
-      try {
-        this.renderer.domElement.requestPointerLock?.();
-      } catch {
-        // fallback drag-look remains active
-      }
+      this.safeRequestPointerLock();
       this.dragLooking = true;
     }
 
@@ -693,14 +750,12 @@ export class OdmGameEngine {
     if (e.code === 'KeyQ') {
       if (!this.isShifted) this.fireHook('left');
     } else if (e.code === 'KeyE') {
-      // Laptop-friendly: E fires smart dual cables onto target!
       if (!this.isShifted) this.fireSmartHooks(true);
     } else if (e.code === 'Space') {
       if (this.playerGrounded) {
         this.playerVel.y = this.isShifted ? 18 : 14.5;
         this.playerGrounded = false;
       } else if (!this.isShifted) {
-        // Holding Space mid-air also acts as effortless Smart Grapple for laptop players!
         this.fireSmartHooks(true);
       }
     } else if (e.code === 'KeyF' || e.code === 'KeyJ') {
@@ -765,6 +820,7 @@ export class OdmGameEngine {
     this.scout.rightBlade.visible = true;
     if (this.playerTitanRig) {
       this.scene.remove(this.playerTitanRig.root);
+      disposeObjectTree(this.playerTitanRig.root);
       this.playerTitanRig = null;
     }
     this.isShifted = false;
@@ -788,10 +844,8 @@ export class OdmGameEngine {
     this.castleUnderAttackTimer = 0;
 
     if (missionMode === 'expedition') {
-      // Spawn just outside Wall Maria's open South Gate looking North into the Giant Forest!
       this.playerPos.set(0, 0, 165);
     } else if (missionMode === 'castle') {
-      // Spawn outside Utgard Castle's southern gatehouse
       this.playerPos.set(0, 0, 32);
     } else {
       this.playerPos.set(0, 0, 38);
@@ -802,6 +856,8 @@ export class OdmGameEngine {
     this.cameraPitch = 0.14;
     this.invulnTimer = 1.5;
     this.damageFlash = 0;
+    this.keys = {};
+    this.dragLooking = false;
     this.virtualMoveX = 0;
     this.virtualMoveY = 0;
     this.touchBoostActive = false;
@@ -833,11 +889,7 @@ export class OdmGameEngine {
     this.phase = 'playing';
 
     if (!('ontouchstart' in window)) {
-      try {
-        this.renderer.domElement.requestPointerLock?.();
-      } catch {
-        // optional
-      }
+      this.safeRequestPointerLock();
     }
     this.emitHud();
   }
@@ -846,29 +898,28 @@ export class OdmGameEngine {
     if (this.phase !== 'playing' && this.phase !== 'paused') return;
     this.phase = paused ? 'paused' : 'playing';
     if (paused) {
+      this.keys = {};
+      this.dragLooking = false;
       this.releaseHook('left');
       this.releaseHook('right');
       this.touchBoostActive = false;
       this.touchGrappleActive = false;
       this.sound.updateGasBoost(false, 0);
-      if (document.pointerLockElement === this.renderer.domElement) {
-        document.exitPointerLock?.();
-      }
+      this.safeExitPointerLock();
     } else if (!('ontouchstart' in window)) {
-      try {
-        this.renderer.domElement.requestPointerLock?.();
-      } catch {
-        // ignore
-      }
+      this.safeRequestPointerLock();
     }
     this.emitHud();
   }
 
   public returnToMenu(): void {
     this.phase = 'menu';
+    this.keys = {};
+    this.dragLooking = false;
     this.scout.root.visible = true;
     if (this.playerTitanRig) {
       this.scene.remove(this.playerTitanRig.root);
+      disposeObjectTree(this.playerTitanRig.root);
       this.playerTitanRig = null;
     }
     this.isShifted = false;
@@ -887,9 +938,7 @@ export class OdmGameEngine {
     this.touchBoostActive = false;
     this.touchGrappleActive = false;
     this.sound.updateGasBoost(false, 0);
-    if (document.pointerLockElement === this.renderer.domElement) {
-      document.exitPointerLock?.();
-    }
+    this.safeExitPointerLock();
     this.clearTitans();
     this.clearCivilians();
     this.spawnWaveTitans(1, 2);
@@ -1009,6 +1058,7 @@ export class OdmGameEngine {
 
     if (this.playerTitanRig) {
       this.scene.remove(this.playerTitanRig.root);
+      disposeObjectTree(this.playerTitanRig.root);
     }
     const rig = createTitanModel(9999, cfg.id, this.textures, this.playerPos);
     rig.napeRing.visible = false;
@@ -1035,7 +1085,6 @@ export class OdmGameEngine {
     this.sound.playTitanTransform();
     this.showBanner(`${cfg.name.toUpperCase()} TRANSFORMATION!`, 'crit', 2.8);
 
-    // Transformation lightning shockwave & steam blast
     const blastRadius = cfg.id === 'colossal' ? 42 : 20;
     const blastDmg = cfg.id === 'colossal' ? 240 : 85;
     for (let p = 0; p < 44; p++) {
@@ -1069,6 +1118,7 @@ export class OdmGameEngine {
     if (!this.isShifted) return;
     if (this.playerTitanRig) {
       this.scene.remove(this.playerTitanRig.root);
+      disposeObjectTree(this.playerTitanRig.root);
       this.playerTitanRig = null;
     }
     this.isShifted = false;
@@ -1117,6 +1167,7 @@ export class OdmGameEngine {
   private clearTitans(): void {
     for (const t of this.titans) {
       this.scene.remove(t.root);
+      disposeObjectTree(t.root);
     }
     this.titans = [];
     this.bossTitan = null;
@@ -1125,6 +1176,7 @@ export class OdmGameEngine {
   private clearCivilians(): void {
     for (const c of this.civilians) {
       this.scene.remove(c.root);
+      disposeObjectTree(c.root);
     }
     this.civilians = [];
   }
@@ -1243,7 +1295,6 @@ export class OdmGameEngine {
         if (t.isBoss) this.bossTitan = t;
       }
     } else if (stage === 3) {
-      // Colossal Titan + Armored Titan + Abnormal escort besieging Utgard Castle!
       const colossal = createTitanModel(
         this.nextTitanId++,
         'colossal',
@@ -1366,7 +1417,6 @@ export class OdmGameEngine {
     let bestDist = maxRange + 1;
     let hitTitan: TitanInstance | null = null;
 
-    // 1. Direct ray check on Titans
     for (const t of this.titans) {
       if (!t.alive) continue;
       const dTorso = rayIntersectSphere(_rayOrigin, _rayDir, t.torsoWorldPos, t.bodyRadius * 1.65, maxRange);
@@ -1376,7 +1426,6 @@ export class OdmGameEngine {
       }
     }
 
-    // 2. Direct ray check on buildings / giant forest trees / ruins / walls
     for (const box of this.world.colliders) {
       const dBox = rayIntersectAABB(_rayOrigin, _rayDir, box, maxRange);
       if (dBox !== null && dBox < bestDist) {
@@ -1385,7 +1434,6 @@ export class OdmGameEngine {
       }
     }
 
-    // 3. Generous Smart Aim-Assist Cone (makes laptop trackpad & mobile touch feel effortless!)
     if (bestDist > maxRange) {
       let bestScore = Infinity;
       for (const t of this.titans) {
@@ -1401,8 +1449,8 @@ export class OdmGameEngine {
             bestScore = score;
             bestDist = dist;
             hitTitan = t;
-            // Auto-Nape Assist: aim hook just above Titan's nape!
-            this.aimTargetPoint.copy(t.napeWorldPos).addScaledVector(new THREE.Vector3(0, 1.8, 0), 1);
+            this.aimTargetPoint.copy(t.napeWorldPos);
+            this.aimTargetPoint.y += 1.8;
           }
         }
       }
@@ -1426,7 +1474,6 @@ export class OdmGameEngine {
       }
     } else {
       if (hitTitan) {
-        // Auto-Nape Assist when directly aiming at a Titan
         this.aimTargetPoint.copy(hitTitan.napeWorldPos).setY(hitTitan.napeWorldPos.y + 1.5);
       } else {
         this.aimTargetPoint.copy(_rayOrigin).addScaledVector(_rayDir, bestDist);
@@ -1569,7 +1616,6 @@ export class OdmGameEngine {
       if (isNapeHit) {
         hitAny = true;
         if (titan.isBoss && titan.hp > 165) {
-          // Shifter Bosses require multiple clean nape strikes!
           titan.hp -= 160;
           titan.stunTimer = 2.1;
           this.hitStopTimer = 0.06;
@@ -1654,7 +1700,6 @@ export class OdmGameEngine {
     this.cameraShake = Math.max(this.cameraShake, cfg.id === 'colossal' ? 0.65 : 0.36);
     this.sound.playTitanPunch();
 
-    // Lunge forward slightly with punch
     const yaw = this.playerTitanRig.yaw;
     this.playerVel.x += Math.sin(yaw) * 10;
     this.playerVel.z += Math.cos(yaw) * 10;
@@ -1821,6 +1866,16 @@ export class OdmGameEngine {
       this.waveTransitionTimer = 1.8;
       this.awardCredits(350);
       this.showBanner('APEX TITAN SLAIN — EXPEDITION SUCCESSFUL!', 'supply', 2.8);
+    } else if (this.missionMode === 'castle' && remaining === 0) {
+      if (this.wave >= this.maxWaves) {
+        this.waveTransitionTimer = 1.8;
+        this.awardCredits(350);
+        this.showBanner('UTGARD CASTLE DEFENDED — SIEGE BROKEN!', 'supply', 2.8);
+      } else {
+        this.waveTransitionTimer = 2.8;
+        this.awardCredits(180);
+        this.showBanner(`SIEGE WAVE ${this.wave} REPELLED! (+180 CR)`, 'supply', 2.6);
+      }
     }
   }
 
@@ -1909,7 +1964,7 @@ export class OdmGameEngine {
     const dt = rawDt;
 
     if (this.phase === 'menu') {
-      this.updateMenuOrbit(dt);
+      this.updateMenuOrbit();
       this.updateTitans(dt, false);
       this.updateCivilians(dt);
       this.updateParticles(dt);
@@ -1921,7 +1976,6 @@ export class OdmGameEngine {
       return;
     }
 
-    // Age Kill Feed entries
     for (let i = this.killFeed.length - 1; i >= 0; i--) {
       this.killFeed[i].age += dt;
       if (this.killFeed[i].age >= 7.5) {
@@ -1944,15 +1998,12 @@ export class OdmGameEngine {
       if (this.devourHoldTimer <= 0) {
         this.phase = 'gameover';
         this.sound.updateGasBoost(false, 0);
-        if (document.pointerLockElement === this.renderer.domElement) {
-          document.exitPointerLock?.();
-        }
+        this.safeExitPointerLock();
         this.emitHud();
       }
       return;
     }
 
-    // Arrow-key camera look
     const turnSpeed = 2.1;
     if (this.keys['ArrowLeft']) this.addCameraLook(-turnSpeed * dt, 0);
     if (this.keys['ArrowRight']) this.addCameraLook(turnSpeed * dt, 0);
@@ -1980,12 +2031,10 @@ export class OdmGameEngine {
       if (this.comboTimer <= 0) this.combo = 0;
     }
 
-    // Checkpoints in Expedition Mode
     if (this.missionMode === 'expedition') {
       this.updateExpeditionObjectives(dt);
     }
 
-    // Wave / Mission Completion Transitions
     if (this.waveTransitionTimer > 0) {
       this.waveTransitionTimer -= dt;
       if (this.waveTransitionTimer <= 0) {
@@ -1993,9 +2042,7 @@ export class OdmGameEngine {
           this.awardCredits(350);
           this.phase = 'victory';
           this.sound.updateGasBoost(false, 0);
-          if (document.pointerLockElement === this.renderer.domElement) {
-            document.exitPointerLock?.();
-          }
+          this.safeExitPointerLock();
           this.emitHud();
           return;
         } else {
@@ -2057,7 +2104,6 @@ export class OdmGameEngine {
       this.aimTargetTitan = null;
     }
 
-    // Keep high-resolution sun shadows centered around player (snapped to 2m steps to avoid shimmer)
     const sx = Math.round(this.playerPos.x * 0.5) * 2;
     const sz = Math.round(this.playerPos.z * 0.5) * 2;
     this.sunLight.target.position.set(sx, 0, sz);
@@ -2112,7 +2158,7 @@ export class OdmGameEngine {
     }
   }
 
-  private updateMenuOrbit(dt: number): void {
+  private updateMenuOrbit(): void {
     const t = performance.now() * 0.00018;
     const radius = this.missionMode === 'expedition' ? 115 : 92;
     this.camera.position.set(
@@ -2243,7 +2289,6 @@ export class OdmGameEngine {
 
     this.sound.updateGasBoost(isBoosting, Math.min(1, speed / 55));
 
-    // Gentle Auto-Follow Camera for laptop trackpad & mobile convenience when swinging/moving fast
     const hSpeed = Math.hypot(this.playerVel.x, this.playerVel.z);
     if ((hasHook || isBoosting) && hSpeed > 8 && this.manualLookCooldown <= 0 && !this.dragLooking) {
       const velYaw = Math.atan2(-this.playerVel.x, -this.playerVel.z);
@@ -2429,8 +2474,8 @@ export class OdmGameEngine {
       this.playerPos.z = (this.playerPos.z / r) * maxR;
     }
 
-    const pr = 0.6;
-    const ph = 1.8;
+    const pr = this.isShifted && this.playerTitanRig ? Math.min(1.8, 0.85 * this.playerTitanRig.scale) : 0.6;
+    const ph = this.isShifted && this.playerTitanRig ? 4.8 * this.playerTitanRig.scale : 1.8;
     for (const b of this.world.colliders) {
       if (b.kind === 'wall' || b.kind === 'tree') continue;
       if (
@@ -2500,7 +2545,6 @@ export class OdmGameEngine {
         const fallT = THREE.MathUtils.clamp(elapsed / fallDuration, 0, 1);
         const easeFall = fallT * fallT;
 
-        // Heavy realistic collapse onto the ground
         t.root.rotation.x = t.fallDir * easeFall * (Math.PI * 0.48);
         t.root.rotation.z = t.fallDir * easeFall * 0.14;
         t.root.position.y = easeFall * (0.95 * t.scale);
@@ -2539,7 +2583,6 @@ export class OdmGameEngine {
           }
         }
 
-        // Dense rising Titan steam/smoke billowing off fallen corpse & nape
         const steamCount = t.dyingTimer > 1.2 ? 3 : 2;
         for (let sIdx = 0; sIdx < steamCount; sIdx++) {
           if (Math.random() < 0.78) {
@@ -2560,7 +2603,6 @@ export class OdmGameEngine {
           }
         }
 
-        // Evaporate carcass into steam during the final 1.4s
         if (t.dyingTimer < 1.4) {
           const evapScale = Math.max(0.02, t.scale * (t.dyingTimer / 1.4));
           t.root.scale.setScalar(evapScale);
@@ -2568,6 +2610,7 @@ export class OdmGameEngine {
 
         if (t.dyingTimer <= 0) {
           this.scene.remove(t.root);
+          disposeObjectTree(t.root);
           this.titans.splice(i, 1);
         }
         continue;
@@ -2576,7 +2619,6 @@ export class OdmGameEngine {
       t.torsoGroup.getWorldPosition(t.torsoWorldPos);
       t.napeMesh.getWorldPosition(t.napeWorldPos);
 
-      // Animate 3D Nape Weak-Spot Halo + Titan heat steam wisps
       const distNape = this.playerPos.distanceTo(t.napeWorldPos);
       const ringMat = t.napeRing.material as THREE.MeshBasicMaterial;
       const inCloseRange = distNape < 16;
@@ -2745,6 +2787,9 @@ export class OdmGameEngine {
                 this.grabbedByTitan = t;
                 this.grabTimer = 0;
                 this.grabStruggle = 0;
+                this.slashAnimTimer = 0;
+                this.scout.bodyPivot.rotation.y = 0;
+                (this.scout.slashArcMesh.material as THREE.MeshBasicMaterial).opacity = 0;
                 this.releaseHook('left');
                 this.releaseHook('right');
                 this.damageFlash = 0.72;
@@ -2772,9 +2817,7 @@ export class OdmGameEngine {
                 if (this.health <= 0) {
                   this.phase = 'gameover';
                   this.sound.updateGasBoost(false, 0);
-                  if (document.pointerLockElement === this.renderer.domElement) {
-                    document.exitPointerLock?.();
-                  }
+                  this.safeExitPointerLock();
                   this.emitHud();
                   return;
                 }
@@ -2820,9 +2863,7 @@ export class OdmGameEngine {
               if (this.castleHp <= 0) {
                 this.phase = 'gameover';
                 this.sound.updateGasBoost(false, 0);
-                if (document.pointerLockElement === this.renderer.domElement) {
-                  document.exitPointerLock?.();
-                }
+                this.safeExitPointerLock();
                 this.emitHud();
                 return;
               }
@@ -2939,6 +2980,7 @@ export class OdmGameEngine {
         }
         if (c.fadeTimer <= 0) {
           this.scene.remove(c.root);
+          disposeObjectTree(c.root);
           this.civilians.splice(i, 1);
         }
         continue;
@@ -2946,7 +2988,6 @@ export class OdmGameEngine {
 
       c.beaconRing.rotation.z += dt * 2.4;
 
-      // Flee away from nearest alive Titan, else run toward nearest supply depot / square
       let nearestTitan: TitanInstance | null = null;
       let nearestTitanDist = 68;
       for (const t of this.titans) {
@@ -3016,7 +3057,6 @@ export class OdmGameEngine {
       c.leftArm.rotation.x = -2.2 + swing * 0.45;
       c.rightArm.rotation.x = -2.2 - swing * 0.45;
 
-      // Rescue check when Scout swoops near or runs beside civilian
       if (this.phase === 'playing' && !this.grabbedByTitan && !this.isDevoured) {
         const dScout = Math.hypot(
           this.playerPos.x - c.position.x,
@@ -3192,7 +3232,7 @@ export class OdmGameEngine {
     ) => {
       _v2.copy(worldPos);
       _v2.project(this.camera);
-      if (_v2.z > 1) return; // behind camera
+      if (_v2.z > 1) return;
       const xPct = THREE.MathUtils.clamp(((_v2.x + 1) * 0.5) * 100, 6, 94);
       const yPct = THREE.MathUtils.clamp(((-_v2.y + 1) * 0.5) * 100, 10, 86);
       screenMarkers.push({
@@ -3211,7 +3251,6 @@ export class OdmGameEngine {
     ) => {
       const rx = pos.x - this.playerPos.x;
       const rz = pos.z - this.playerPos.z;
-      // Rotate into camera-facing local coordinates
       const localX = (rx * cosY - rz * sinY) / radarRange;
       const localZ = (rx * sinY + rz * cosY) / radarRange;
       const mag = Math.hypot(localX, localZ);
@@ -3240,7 +3279,6 @@ export class OdmGameEngine {
       }
     }
 
-    // Show nearest ready Supply Depot marker when low on gas or blades
     if (this.gas < 45 || this.spareBlades <= 1 || this.bladeDurability <= 0) {
       let bestDepotDist = Infinity;
       let bestDepotPos: THREE.Vector3 | null = null;
@@ -3431,6 +3469,7 @@ export class OdmGameEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     document.removeEventListener('pointerlockchange', this.handlePointerLockChange);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('mousedown', this.handleMouseDown);
@@ -3439,11 +3478,33 @@ export class OdmGameEngine {
     canvas.removeEventListener('contextmenu', this.handleContextMenu);
     canvas.removeEventListener('webglcontextlost', this.handleContextLost);
 
+    this.safeExitPointerLock();
+
     this.sound.dispose();
     this.world.dispose();
     this.textures.dispose();
+
+    this.clearTitans();
+    this.clearCivilians();
+    disposeObjectTree(this.scout.root);
+    if (this.playerTitanRig) {
+      disposeObjectTree(this.playerTitanRig.root);
+      this.playerTitanRig = null;
+    }
+
+    for (const hook of [this.leftHook, this.rightHook]) {
+      hook.cableMesh.geometry.dispose();
+      (hook.cableMesh.material as THREE.Material).dispose();
+      hook.hookTipMesh.geometry.dispose();
+      (hook.hookTipMesh.material as THREE.Material).dispose();
+    }
+
+    this.shiftLightningMesh.geometry.dispose();
+    (this.shiftLightningMesh.material as THREE.Material).dispose();
     this.particleInstanced.geometry.dispose();
     (this.particleInstanced.material as THREE.Material).dispose();
+
+    this.envTexture?.dispose();
     this.composer?.dispose();
     this.renderer.dispose();
     if (canvas.parentElement === this.container) {

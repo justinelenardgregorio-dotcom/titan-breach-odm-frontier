@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
+import { OfflineIndicator } from './components/PWAInstallButton';
+import { ShifterShopModal } from './components/ShifterShopModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TouchControls } from './components/TouchControls';
-import { ShifterShopModal } from './components/ShifterShopModal';
-import { OfflineIndicator } from './components/PWAInstallButton';
 import { OdmGameEngine } from './game/engine';
 import {
   DifficultyLevel,
@@ -11,11 +11,12 @@ import {
   HudSnapshot,
   MissionMode,
   RegimentId,
+  ShifterId,
 } from './game/types';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'menu',
-  missionMode: 'expedition',
+  missionMode: 'district',
   regiment: 'survey',
   pointerLocked: false,
   health: 100,
@@ -24,7 +25,7 @@ const INITIAL_HUD: HudSnapshot = {
   maxGas: 100,
   bladeDurability: 100,
   spareBlades: 4,
-  maxSpareBlades: 5,
+  maxSpareBlades: 4,
   bladesBroken: false,
   speedKmh: 0,
   leftHooked: false,
@@ -62,8 +63,8 @@ const INITIAL_HUD: HudSnapshot = {
   nearestTitanDist: null,
   isBoosting: false,
   napeInStrikeRange: false,
-  objectiveTitle: 'Wave 1/5',
-  objectiveDetail: 'Defend Sector',
+  objectiveTitle: 'Shiganshina Defense',
+  objectiveDetail: 'Wave 1/5',
   checkpointDistance: null,
   bossName: null,
   bossHp: 0,
@@ -83,33 +84,38 @@ const INITIAL_HUD: HudSnapshot = {
 };
 
 export default function App() {
-  const mountRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<OdmGameEngine | null>(null);
+  const pausedByShopRef = useRef(false);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
-  const [missionMode, setMissionMode] = useState<MissionMode>('expedition');
   const [regiment, setRegiment] = useState<RegimentId>('survey');
+  const [missionMode, setMissionMode] = useState<MissionMode>('district');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('veteran');
   const [quality, setQuality] = useState<GraphicsQuality>('high');
-  const [touchEnabled, setTouchEnabled] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  });
   const [muted, setMuted] = useState(false);
+  const [touchEnabled, setTouchEnabled] = useState(() =>
+    typeof window !== 'undefined'
+      ? 'ontouchstart' in window || navigator.maxTouchPoints > 0
+      : false
+  );
   const [showControls, setShowControls] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
-    const container = mountRef.current;
+    const container = containerRef.current;
     if (!container) return;
 
     const engine = new OdmGameEngine(
       container,
-      (snapshot) => setHud(snapshot),
-      () => setContextLost(true)
+      (snapshot) => {
+        setHud(snapshot);
+      },
+      () => {
+        setContextLost(true);
+      }
     );
-    engine.previewMissionMode(missionMode);
     engineRef.current = engine;
 
     return () => {
@@ -118,125 +124,187 @@ export default function App() {
     };
   }, []);
 
-  const handleSelectMission = (mode: MissionMode) => {
-    setMissionMode(mode);
-    engineRef.current?.previewMissionMode(mode);
-  };
-
-  const handleSelectRegiment = (nextRegiment: RegimentId) => {
+  const handleSelectRegiment = useCallback((nextRegiment: RegimentId) => {
     setRegiment(nextRegiment);
     engineRef.current?.previewRegiment(nextRegiment);
-  };
+  }, []);
 
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    engineRef.current?.setMuted(next);
-  };
+  const handleSelectMission = useCallback((nextMode: MissionMode) => {
+    setMissionMode(nextMode);
+    engineRef.current?.previewMissionMode(nextMode);
+  }, []);
 
-  const handleSelectQuality = (q: GraphicsQuality) => {
-    setQuality(q);
-    engineRef.current?.setGraphicsQuality(q);
-  };
+  const handleSelectQuality = useCallback((nextQuality: GraphicsQuality) => {
+    setQuality(nextQuality);
+    engineRef.current?.setGraphicsQuality(nextQuality);
+  }, []);
 
-  const handleDeploy = () => {
+  const handleToggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      engineRef.current?.setMuted(next);
+      return next;
+    });
+  }, []);
+
+  const handleDeploy = useCallback(() => {
     setShowControls(false);
+    setShopOpen(false);
+    pausedByShopRef.current = false;
     engineRef.current?.startNewGame(difficulty, quality, missionMode, regiment);
-  };
+  }, [difficulty, quality, missionMode, regiment]);
 
-  const handlePauseToggle = () => {
-    const isPaused = hud.phase === 'paused';
-    engineRef.current?.setPaused(!isPaused);
-  };
+  const handlePauseToggle = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (hud.phase === 'playing') {
+      engine.setPaused(true);
+    } else if (hud.phase === 'paused') {
+      engine.setPaused(false);
+    }
+  }, [hud.phase]);
 
-  const handleReturnMenu = () => {
+  const handleOpenShop = useCallback(() => {
+    if (hud.phase === 'playing') {
+      pausedByShopRef.current = true;
+      engineRef.current?.setPaused(true);
+    }
+    setShopOpen(true);
+  }, [hud.phase]);
+
+  const handleCloseShop = useCallback(() => {
+    setShopOpen(false);
+    if (pausedByShopRef.current) {
+      pausedByShopRef.current = false;
+      engineRef.current?.setPaused(false);
+    }
+  }, []);
+
+  const handleReturnMenu = useCallback(() => {
     setShowControls(false);
+    setShopOpen(false);
+    pausedByShopRef.current = false;
     engineRef.current?.returnToMenu();
-  };
+  }, []);
+
+  const handleBuyShifter = useCallback((id: ShifterId) => {
+    engineRef.current?.buyShifter(id);
+  }, []);
+
+  const handleEquipShifter = useCallback((id: ShifterId | null) => {
+    engineRef.current?.equipShifter(id);
+  }, []);
+
+  const handleBuySerumVial = useCallback(() => {
+    engineRef.current?.buySerumVial();
+  }, []);
+
+  const handleTouchMove = useCallback((x: number, y: number) => {
+    engineRef.current?.setVirtualMove(x, y);
+  }, []);
+
+  const handleTouchLook = useCallback((dx: number, dy: number) => {
+    engineRef.current?.addCameraLook(dx, dy);
+  }, []);
+
+  const handleTouchAction = useCallback(
+    (
+      action: 'grapple' | 'boost' | 'slash' | 'reload' | 'resupply' | 'shift',
+      active: boolean
+    ) => {
+      engineRef.current?.setTouchAction(action, active);
+    },
+    []
+  );
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-stone-950">
-      <div ref={mountRef} className="absolute inset-0 h-full w-full" />
+    <div className="relative h-screen w-screen overflow-hidden bg-stone-950 select-none">
+      {/* Three.js WebGL Viewport */}
+      <div ref={containerRef} className="fixed inset-0 z-0" />
 
-      {contextLost && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-stone-950/95 p-6 text-center">
-          <div className="max-w-sm rounded-xl border border-stone-700 bg-stone-900 p-6">
-            <h2 className="font-display text-xl font-bold text-stone-100">
-              Graphics Context Interrupted
-            </h2>
-            <p className="mt-2 text-sm text-stone-400">
-              Reload the page to reinitialize the 3D WebGL arena.
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-4 rounded-lg bg-amber-500 px-5 py-2 text-sm font-bold text-stone-950 hover:bg-amber-400"
-            >
-              Reload Arena
-            </button>
-          </div>
-        </div>
-      )}
-
+      {/* Title Briefing or Active Combat HUD */}
       {hud.phase === 'menu' ? (
         <TitleScreen
-          missionMode={missionMode}
           regiment={regiment}
+          missionMode={missionMode}
           difficulty={difficulty}
           quality={quality}
-          touchEnabled={touchEnabled}
           highScore={hud.highScore}
           credits={hud.credits}
           equippedShifter={hud.equippedShifter}
           muted={muted}
-          onSelectMission={handleSelectMission}
+          touchEnabled={touchEnabled}
           onSelectRegiment={handleSelectRegiment}
+          onSelectMission={handleSelectMission}
           onSelectDifficulty={setDifficulty}
           onSelectQuality={handleSelectQuality}
-          onToggleTouch={() => setTouchEnabled((v) => !v)}
           onToggleMute={handleToggleMute}
-          onOpenShop={() => setShopOpen(true)}
+          onToggleTouch={() => setTouchEnabled((v) => !v)}
+          onOpenShop={handleOpenShop}
           onDeploy={handleDeploy}
         />
       ) : (
-        <>
-          <GameHud
-            hud={hud}
-            muted={muted}
-            touchEnabled={touchEnabled}
-            showControls={showControls}
-            onToggleMute={handleToggleMute}
-            onToggleTouch={() => setTouchEnabled((v) => !v)}
-            onToggleControls={() => setShowControls((v) => !v)}
-            onPauseToggle={handlePauseToggle}
-            onOpenShop={() => setShopOpen(true)}
-            onRestart={handleDeploy}
-            onReturnMenu={handleReturnMenu}
-          />
-          {touchEnabled && hud.phase === 'playing' && (
-            <TouchControls
-              hud={hud}
-              onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
-              onLook={(dx, dy) => engineRef.current?.addCameraLook(dx, dy)}
-              onAction={(action, active) =>
-                engineRef.current?.setTouchAction(action, active)
-              }
-            />
-          )}
-        </>
+        <GameHud
+          hud={hud}
+          muted={muted}
+          touchEnabled={touchEnabled}
+          showControls={showControls}
+          onToggleMute={handleToggleMute}
+          onToggleTouch={() => setTouchEnabled((v) => !v)}
+          onToggleControls={() => setShowControls((v) => !v)}
+          onPauseToggle={handlePauseToggle}
+          onOpenShop={handleOpenShop}
+          onRestart={handleDeploy}
+          onReturnMenu={handleReturnMenu}
+        />
       )}
+
+      {/* Multi-Touch Controls Overlay */}
+      {hud.phase === 'playing' && touchEnabled && !shopOpen && (
+        <TouchControls
+          hud={hud}
+          onMove={handleTouchMove}
+          onLook={handleTouchLook}
+          onAction={handleTouchAction}
+        />
+      )}
+
+      {/* Titan Shifter Armory Modal */}
       <ShifterShopModal
-        open={shopOpen}
+        isOpen={shopOpen}
         credits={hud.credits}
         ownedShifters={hud.ownedShifters}
         equippedShifter={hud.equippedShifter}
         serumVials={hud.serumVials}
-        onClose={() => setShopOpen(false)}
-        onBuyShifter={(id) => engineRef.current?.buyShifter(id)}
-        onEquipShifter={(id) => engineRef.current?.equipShifter(id)}
-        onBuySerumVial={() => engineRef.current?.buySerumVial()}
+        onBuyShifter={handleBuyShifter}
+        onEquipShifter={handleEquipShifter}
+        onBuySerumVial={handleBuySerumVial}
+        onClose={handleCloseShop}
       />
+
+      {/* Offline Status Badge */}
       <OfflineIndicator />
-    </main>
+
+      {/* WebGL Context Lost Recovery */}
+      {contextLost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/90 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-red-500/60 bg-stone-900 p-5 text-center shadow-2xl">
+            <h2 className="font-display text-lg font-bold text-red-300">
+              Graphics Context Interrupted
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-stone-300">
+              Your device paused WebGL rendering. Reload to restore the 3D battlefield.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 w-full rounded-lg bg-amber-500 py-2.5 font-display text-xs font-bold text-stone-950 transition-colors hover:bg-amber-400"
+            >
+              Reload Battlefield
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,12 +1,6 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
-    --font-display: 'Oxanium', system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-  }
-
   html,
   body,
   #root {
@@ -15,24 +9,23 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: var(--font-sans);
     background-color: #0c0a09;
     color: #f5f5f4;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
   }
 }
 
-.font-display {
-  font-family: var(--font-display);
-}
+@layer utilities {
+  .font-display {
+    font-family: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+  }
 
-.font-mono-num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
   }
 }

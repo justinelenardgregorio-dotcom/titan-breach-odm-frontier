@@ -7,7 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: '/titan-breach-odm-frontier/',
+    base: '/',
     plugins: [
       react(),
       tailwindcss(),
@@ -21,31 +21,32 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/titan-breach-odm-frontier/',
+          id: '/',
           name: 'Titan Breach: ODM Frontier',
-          short_name: 'TitanBreach',
+          short_name: 'Titan Breach',
           description:
-            'Offline-ready 3D anime ODM gear combat game with dual grapple cables, Titans, Utgard Castle defense, and exterior expeditions.',
+            '3D ODM gear combat and Titan Shifter action game with offline PWA support.',
           theme_color: '#0c0a09',
           background_color: '#0c0a09',
           display: 'standalone',
-          start_url: '/titan-breach-odm-frontier/',
-          scope: '/titan-breach-odm-frontier/',
+          orientation: 'landscape',
+          start_url: '/',
+          scope: '/',
           icons: [
             {
-              src: '/titan-breach-odm-frontier/pwa-192x192.png',
+              src: '/pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/titan-breach-odm-frontier/pwa-512x512.png',
+              src: '/pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/titan-breach-odm-frontier/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -53,8 +54,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

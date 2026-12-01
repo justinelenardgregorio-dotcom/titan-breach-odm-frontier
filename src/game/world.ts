@@ -96,7 +96,6 @@ export function buildDistrictWorld(
 
         float sunAmt = max(dot(d, sunDir), 0.0);
 
-        // Layered realistic atmospheric cloud banks with sunlit forward-scattering
         if (d.y > 0.02) {
           vec2 cloudUv = d.xz / (d.y + 0.2) * 1.35;
           float n = fbm(cloudUv + vec2(0.9, -0.45));
@@ -110,7 +109,6 @@ export function buildDistrictWorld(
           col += cloudLight * max(rim, 0.0) * smoothstep(0.02, 0.14, d.y) * (0.45 + 0.55 * pow(sunAmt, 3.0));
         }
 
-        // Warm Mie atmospheric solar glow + sun disc
         col += vec3(1.0, 0.76, 0.46) * pow(sunAmt, 14.0) * 0.45;
         col += vec3(1.0, 0.88, 0.68) * pow(sunAmt, 64.0) * 0.65;
         col += vec3(1.0, 0.96, 0.85) * smoothstep(0.997, 0.9993, sunAmt) * 1.8;
@@ -190,7 +188,7 @@ export function buildDistrictWorld(
     });
   };
 
-  // Sculpted Horizon Rolling Foothills Terrain (flat y=0 in combat zone, natural hills outside!)
+  // Sculpted Horizon Rolling Foothills Terrain
   const outerGeo = new THREE.PlaneGeometry(1320, 1320, 96, 96);
   outerGeo.rotateX(-Math.PI / 2);
   const posAttr = outerGeo.attributes.position;
@@ -241,7 +239,6 @@ export function buildDistrictWorld(
   disposables.push(outerGeo, outerMat);
 
   if (mode === 'district') {
-    // Cobblestone city plaza with realistic stone normal & specular roughness variation
     const plazaGeo = new THREE.PlaneGeometry(arenaRadius * 2.02, arenaRadius * 2.02);
     plazaGeo.rotateX(-Math.PI / 2);
     const plazaMat = new THREE.MeshStandardMaterial({
@@ -258,7 +255,6 @@ export function buildDistrictWorld(
     scene.add(plaza);
     disposables.push(plazaGeo, plazaMat);
 
-    // Monumental Perimeter Walls with Buttresses & Crenellations
     const wallSides = 12;
     const wallDist = arenaRadius + 14;
     const wallHeight = 52;
@@ -312,7 +308,6 @@ export function buildDistrictWorld(
       );
     }
 
-    // Detailed Half-Timbered European District Houses
     const createHouse = (x: number, z: number, w: number, h: number, d: number, rotY: number) => {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
@@ -332,12 +327,10 @@ export function buildDistrictWorld(
       baseMesh.receiveShadow = true;
       group.add(baseMesh);
 
-      // Recessed Timber Doorway
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.35), trimWoodMat);
       doorFrame.position.set(0, 1.9, d * 0.5 + 0.08);
       group.add(doorFrame);
 
-      // Overhanging Jetty Upper Story
       const upperMesh = new THREE.Mesh(
         new THREE.BoxGeometry(w + 0.7, upperH, d + 0.7),
         facadeMat
@@ -424,7 +417,6 @@ export function buildDistrictWorld(
     ];
     for (const cfg of houseConfigs) createHouse(...cfg);
 
-    // Central Garrison Belltower
     const towerGroup = new THREE.Group();
     towerGroup.position.set(0, 0, -28);
     const towerBase = new THREE.Mesh(new THREE.BoxGeometry(11.4, 22, 11.4), stoneBaseMat);
@@ -460,7 +452,6 @@ export function buildDistrictWorld(
     disposables.push(towerBase.geometry, towerUpper.geometry, spireGeo, dial.geometry, dialMat);
     addBoxCollider(0, 24, -28, 11.6, 48, 11.6, 'tower');
 
-    // Lush Multi-Lobe District Trees
     const treeCoords: Array<[number, number]> = [
       [-24, -12], [24, -12], [-24, 24], [24, 24],
       [-64, -18], [64, -18], [-64, 22], [64, 22],
@@ -470,11 +461,6 @@ export function buildDistrictWorld(
     ];
     addInstancedTrees(scene, treeCoords, 1.0, textures, colliders, disposables);
   } else if (mode === 'expedition') {
-    // =========================================================================
-    // OUTSIDE THE WALLS: UNLIT GIANT FOREST ADVENTURE -> UTGARD CASTLE FINALE
-    // =========================================================================
-
-    // Natural unpaved dirt trail winding north (NO road lamps!)
     const trailGeo = new THREE.PlaneGeometry(20, 390);
     trailGeo.rotateX(-Math.PI / 2);
     const trailMat = new THREE.MeshStandardMaterial({
@@ -490,7 +476,6 @@ export function buildDistrictWorld(
     scene.add(trail);
     disposables.push(trailGeo, trailMat);
 
-    // Monumental Wall Maria Exterior Gate behind South Spawn (+Z)
     const gateZ = 198;
     const leftWall = new THREE.Mesh(new THREE.BoxGeometry(175, 54, 16), wallMat);
     leftWall.position.set(-105, 27, gateZ);
@@ -514,7 +499,6 @@ export function buildDistrictWorld(
     addBoxCollider(105, 27, gateZ, 175, 54, 16, 'wall');
     addBoxCollider(0, 41, gateZ, 40, 26, 17, 'wall');
 
-    // Towering 52m+ Giant Redwood Forest Trees with Root Buttresses & Lush Crowns
     const giantTreeCoords: Array<[number, number]> = [
       [-28, 125], [28, 125], [-58, 98], [58, 98],
       [-32, 60], [32, 60], [-74, 44], [74, 44], [-118, 54], [118, 54],
@@ -526,7 +510,6 @@ export function buildDistrictWorld(
     ];
     addGiantForestTrees(scene, giantTreeCoords, textures, colliders, disposables);
 
-    // Ancient Frontier Stone Ruins & Broken Archways
     const ruins: Array<[number, number, number, number, number]> = [
       [-52, 18, 9, 18, 9],
       [54, -22, 10, 22, 10],
@@ -594,7 +577,8 @@ export function buildDistrictWorld(
       g.position.set(def.pos[0], 0, def.pos[1]);
 
       const pillarGeo = new THREE.CylinderGeometry(0.35, 1.6, 52, 14, 1, true);
-      const pillarMesh = new THREE.Mesh(pillarGeo, cpMat.clone());
+      const pillarMat = cpMat.clone();
+      const pillarMesh = new THREE.Mesh(pillarGeo, pillarMat);
       pillarMesh.position.y = 26;
       g.add(pillarMesh);
 
@@ -605,7 +589,7 @@ export function buildDistrictWorld(
       g.add(ring);
 
       scene.add(g);
-      disposables.push(pillarGeo, ringGeo);
+      disposables.push(pillarGeo, pillarMat, ringGeo);
 
       checkpoints.push({
         id: idx + 1,
@@ -617,9 +601,6 @@ export function buildDistrictWorld(
       });
     });
   } else {
-    // =========================================================================
-    // UTGARD CASTLE SIEGE: DIRECT FORTRESS DEFENSE OUTSIDE THE WALLS
-    // =========================================================================
     castleCenter = new THREE.Vector3(0, 0, -6);
     buildUtgardCastle(
       scene,
@@ -743,8 +724,10 @@ export function buildDistrictWorld(
     rack.castShadow = true;
     group.add(rack);
 
+    const tankGeo = new THREE.CylinderGeometry(0.22, 0.22, 1.25, 12);
+    disposables.push(tankGeo);
     for (let c = 0; c < 3; c++) {
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.25, 12), canisterMat);
+      const tank = new THREE.Mesh(tankGeo, canisterMat);
       tank.position.set(-0.35 + c * 0.5, 0.98, 0.7);
       tank.castShadow = true;
       group.add(tank);
@@ -756,12 +739,20 @@ export function buildDistrictWorld(
 
     const ringGeo = new THREE.RingGeometry(3.0, 3.45, 32);
     ringGeo.rotateX(-Math.PI / 2);
-    const beaconRing = new THREE.Mesh(ringGeo, ringMat.clone());
+    const beaconRingMat = ringMat.clone();
+    const beaconRing = new THREE.Mesh(ringGeo, beaconRingMat);
     beaconRing.position.y = 0.06;
     group.add(beaconRing);
 
     scene.add(group);
-    disposables.push(platform.geometry, crate1.geometry, rack.geometry, pillar.geometry, ringGeo);
+    disposables.push(
+      platform.geometry,
+      crate1.geometry,
+      rack.geometry,
+      pillar.geometry,
+      ringGeo,
+      beaconRingMat
+    );
 
     resupplyStations.push({
       id: idx + 1,
@@ -772,7 +763,6 @@ export function buildDistrictWorld(
     });
   });
 
-  // Street Lanterns ONLY inside the Walled District
   if (mode === 'district') {
     const lanternCoords: Array<[number, number]> = [
       [-16, -24], [16, -24], [-16, 4], [16, 4],
@@ -808,7 +798,6 @@ export function buildDistrictWorld(
     disposables.push(postGeo, postMat, globeGeo, globeMat);
   }
 
-  // Drifting Atmospheric Golden Sunset Dust Motes
   const dustCount = 280;
   const dustPositions = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
@@ -867,7 +856,6 @@ function buildUtgardCastle(
   castle.add(floor);
   disposables.push(floorGeo);
 
-  // Central Utgard Keep Tower
   const keepBaseGeo = new THREE.BoxGeometry(13, 30, 13);
   const keepBase = new THREE.Mesh(keepBaseGeo, wallMat);
   keepBase.position.set(0, 15, -3);
@@ -888,7 +876,6 @@ function buildUtgardCastle(
   keepRoof.castShadow = true;
   castle.add(keepRoof);
 
-  // Timber Lookout Balcony & Warm Keep Windows
   const balconyGeo = new THREE.BoxGeometry(15.2, 0.8, 3.6);
   const balcony = new THREE.Mesh(balconyGeo, woodMat);
   balcony.position.set(0, 22.5, 4.4);
@@ -918,7 +905,6 @@ function buildUtgardCastle(
   }
   disposables.push(windowMat, keepWinGeo);
 
-  // Regiment Flag on Keep Spire
   const poleGeo = new THREE.CylinderGeometry(0.12, 0.14, 7.5, 8);
   const pole = new THREE.Mesh(poleGeo, woodMat);
   pole.position.set(0, 45.5, -3);
@@ -952,7 +938,6 @@ function buildUtgardCastle(
   disposables.push(keepBaseGeo, keepParapetGeo, keepRoofGeo, balconyGeo, poleGeo, bannerMat, bannerGeo);
   addBoxCollider(cx, 16, cz - 3, 14, 34, 14, 'tower');
 
-  // 4 Corner Cylindrical Watch Turrets with Corbels & Shingle Roofs
   const turretGeo = new THREE.CylinderGeometry(4.1, 4.7, 23, 16);
   const turretCapGeo = new THREE.CylinderGeometry(4.8, 4.4, 2.0, 16);
   const turretRoofGeo = new THREE.ConeGeometry(5.2, 8.4, 16);
@@ -983,7 +968,6 @@ function buildUtgardCastle(
     addBoxCollider(cx + tx, 12, cz + tz, 8.6, 25, 8.6, 'tower');
   }
 
-  // Curtain Rampart Walls + Crenellated Merlons + Iron Portcullis Gatehouse
   const sideWallGeo = new THREE.BoxGeometry(3.6, 14.5, 29);
   const northWallGeo = new THREE.BoxGeometry(29, 15.5, 3.6);
   const gatePierGeo = new THREE.BoxGeometry(9.5, 15, 3.8);
@@ -1033,14 +1017,12 @@ function buildUtgardCastle(
 
   castle.add(westWall, eastWall, northWall, southLeft, southRight, gateBridge, gateDoor);
 
-  // Iron Portcullis Bars on Gatehouse
   for (let b = -3; b <= 3; b++) {
     const bar = new THREE.Mesh(portcullisBarGeo, ironMat);
     bar.position.set(b * 1.15, 4.6, 17.3);
     castle.add(bar);
   }
 
-  // Crenellated Merlons along Ramparts
   for (let i = -2; i <= 2; i++) {
     const mWest = new THREE.Mesh(merlonGeo, wallMat);
     mWest.position.set(-16.5, 15.4, i * 4.8);

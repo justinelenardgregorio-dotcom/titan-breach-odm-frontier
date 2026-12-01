@@ -149,7 +149,6 @@ export function createScoutModel(
   shirtTorso.castShadow = true;
   bodyPivot.add(shirtTorso);
 
-  // Sculpted cropped jacket profile using LatheGeometry
   const jacketPoints = [
     new THREE.Vector2(0.195, 0),
     new THREE.Vector2(0.215, 0.14),
@@ -164,7 +163,6 @@ export function createScoutModel(
   jacketMesh.castShadow = true;
   bodyPivot.add(jacketMesh);
 
-  // Jacket Lapels & Front Collar
   const lapelGeo = new THREE.BoxGeometry(0.065, 0.3, 0.04);
   for (const side of [-1, 1] as const) {
     const lapel = new THREE.Mesh(lapelGeo, jacketMat);
@@ -173,7 +171,6 @@ export function createScoutModel(
     bodyPivot.add(lapel);
   }
 
-  // Criss-Cross Leather ODM Chest & Waist Harness + Brass Buckles
   const strapGeo = new THREE.BoxGeometry(0.042, 0.58, 0.028);
   for (const side of [-1, 1] as const) {
     const chestStrap = new THREE.Mesh(strapGeo, leatherMat);
@@ -199,7 +196,6 @@ export function createScoutModel(
   beltBuckle.position.set(0, 0.94, 0.165);
   bodyPivot.add(beltBuckle);
 
-  // Waist leather skirt flaps
   const skirtMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.62 });
   const waistSkirt = new THREE.Mesh(
     new THREE.CylinderGeometry(0.22, 0.27, 0.22, 14, 1, true, Math.PI * 0.3, Math.PI * 1.4),
@@ -233,7 +229,6 @@ export function createScoutModel(
   nose.position.set(0, -0.02, 0.152);
   headGroup.add(nose);
 
-  // Detailed Eyes (Sclera + Steel-Gray Iris + Dark Pupil + Brow Line)
   const scleraMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
   const irisMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
   const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
@@ -310,7 +305,6 @@ export function createScoutModel(
     const hip = new THREE.Group();
     hip.position.set(side * 0.33, 0.91, -0.04);
 
-    // Beveled Scabbard Main Body + Trim Rail
     const scabbard = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.21, 0.8), darkMetalMat);
     scabbard.rotation.x = 0.26;
     scabbard.position.set(0, -0.06, -0.12);
@@ -322,7 +316,6 @@ export function createScoutModel(
     rail.position.set(0, 0.01, -0.12);
     hip.add(rail);
 
-    // 4 Stacked Spare Snap-Blade Ends
     for (let b = 0; b < 4; b++) {
       const tip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.16), steelMat);
       tip.rotation.x = 0.26;
@@ -330,7 +323,6 @@ export function createScoutModel(
       hip.add(tip);
     }
 
-    // Brushed Steel Compressed Gas Cylinder + Brass Valve Cap
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.52, 14), steelMat);
     tank.rotation.x = Math.PI / 2 + 0.24;
     tank.position.set(side * 0.058, 0.065, -0.15);
@@ -342,7 +334,6 @@ export function createScoutModel(
     valve.position.set(side * 0.058, 0.0, 0.11);
     hip.add(valve);
 
-    // Curved Pressure Hose connecting Tank to Back Turbine
     const hoseCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side * 0.058, 0.12, -0.38),
       new THREE.Vector3(side * 0.01, 0.15, -0.45),
@@ -365,7 +356,6 @@ export function createScoutModel(
   const leftWinch = createHipRig(-1);
   const rightWinch = createHipRig(1);
 
-  // Central ODM Anchor Reel & Twin Gas Turbine Nozzles
   const thrusterPack = new THREE.Mesh(
     new THREE.CylinderGeometry(0.125, 0.145, 0.2, 16),
     darkMetalMat
@@ -421,7 +411,6 @@ export function createScoutModel(
     hand.position.set(0, -0.4, 0.22);
     armGroup.add(hand);
 
-    // Pistol-style ODM handgrip + trigger lever + handguard
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.22, 10), darkMetalMat);
     grip.position.set(0, -0.4, 0.23);
     grip.rotation.x = Math.PI / 2 - 0.15;
@@ -727,7 +716,6 @@ export function createTitanModel(
   root.scale.setScalar(scale);
   root.position.copy(startPos);
 
-  // Soft Grounding Contact Shadow beneath Titan
   const shadowDisc = new THREE.Mesh(
     new THREE.PlaneGeometry(5.6, 5.6),
     new THREE.MeshBasicMaterial({
@@ -741,7 +729,7 @@ export function createTitanModel(
   shadowDisc.position.y = 0.04;
   root.add(shadowDisc);
 
-  // 1. Sculpted Anatomical Torso (Lathe V-Taper + Pectorals + Abs + Trapezius)
+  // 1. Sculpted Anatomical Torso
   const torsoGroup = new THREE.Group();
   torsoGroup.position.set(0, 4.15, 0);
   root.add(torsoGroup);
@@ -762,7 +750,6 @@ export function createTitanModel(
   torsoCore.receiveShadow = true;
   torsoGroup.add(torsoCore);
 
-  // Sculpted Pectoral Slabs & Deltoid Caps
   for (const side of [-1, 1] as const) {
     const pec = new THREE.Mesh(
       new THREE.SphereGeometry(0.56, 14, 12),
@@ -783,7 +770,6 @@ export function createTitanModel(
     torsoGroup.add(deltoid);
   }
 
-  // Sculpted Abdominal Segments (Armored Plates for Armored Titan)
   for (let row = 0; row < 3; row++) {
     for (const side of [-1, 1] as const) {
       const ab = new THREE.Mesh(
@@ -796,7 +782,6 @@ export function createTitanModel(
     }
   }
 
-  // Armored Titan Dorsal Shoulder & Spine Plates (Nape remains exposed!)
   if (isArmored) {
     for (const side of [-1, 1] as const) {
       const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.95), armorMat);
@@ -811,7 +796,6 @@ export function createTitanModel(
     torsoGroup.add(chestPlate);
   }
 
-  // Female Titan Exposed Crimson Muscle Rib Accent
   if (isFemale) {
     for (const side of [-1, 1] as const) {
       const flank = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.85, 6, 8), deepMuscleMat);
@@ -821,7 +805,6 @@ export function createTitanModel(
     }
   }
 
-  // Colossal Titan Exposed Curved Ribcage & Tendons
   if (isColossal) {
     for (let r = 0; r < 4; r++) {
       const rib = new THREE.Mesh(
@@ -839,7 +822,6 @@ export function createTitanModel(
     torsoGroup.add(sternum);
   }
 
-  // Thick Muscular Neck Column
   const neckCol = new THREE.Mesh(
     new THREE.CylinderGeometry(0.38, 0.48, 0.65, 14),
     isColossal ? deepMuscleMat : skinMat
@@ -848,7 +830,6 @@ export function createTitanModel(
   neckCol.castShadow = true;
   torsoGroup.add(neckCol);
 
-  // Exposed Nape Weak-Spot + Target Halo
   const napeMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.48, 6, 10), napeMat);
   napeMesh.position.set(0, 2.52, -0.56);
   torsoGroup.add(napeMesh);
@@ -865,7 +846,7 @@ export function createTitanModel(
   napeRing.position.set(0, 2.52, -0.88);
   torsoGroup.add(napeRing);
 
-  // 2. Sculpted Realistic Titan Head (Cheekbones, Nose Bridge, Deep Orbital Sockets, Teeth)
+  // 2. Sculpted Realistic Titan Head
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 3.02, 0.16);
   torsoGroup.add(headGroup);
@@ -875,7 +856,6 @@ export function createTitanModel(
   cranium.castShadow = true;
   headGroup.add(cranium);
 
-  // Brow & Cheekbone Structure
   const brow = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.12, 0.66, 6, 10),
     isColossal || isJaw ? boneMat : isArmored ? armorMat : skinMat
@@ -892,7 +872,6 @@ export function createTitanModel(
   noseBridge.position.set(0, 0.02, 0.68);
   headGroup.add(noseBridge);
 
-  // Sunken Eye Sockets + Detailed Sclera & Glowing/Piercing Iris
   const scleraMat = new THREE.MeshBasicMaterial({ color: isColossal ? 0x2a0808 : 0xf1f5f9 });
   const pupilMat = new THREE.MeshBasicMaterial({ color: 0x090505 });
   for (const side of [-1, 1] as const) {
@@ -922,7 +901,6 @@ export function createTitanModel(
     headGroup.add(cheek);
   }
 
-  // Sculpted Hinged Jaw + Wide Open Mouth Cavity + Individual Teeth
   const jawGroup = new THREE.Group();
   jawGroup.position.set(0, -0.22, 0.06);
   headGroup.add(jawGroup);
@@ -979,7 +957,6 @@ export function createTitanModel(
     }
 
     if (isFemale) {
-      // Swept blonde back locks
       const backHair = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 10), hairMat);
       backHair.position.set(0, 0.05, -0.42);
       backHair.rotation.x = 2.65;
@@ -987,7 +964,7 @@ export function createTitanModel(
     }
   }
 
-  // 3. Muscular Articulated Arms + Splayed Gripping Hands (+ Crystal Hardening / Armor / Jaw Claws)
+  // 3. Muscular Articulated Arms + Splayed Gripping Hands
   const makeArm = (side: -1 | 1) => {
     const arm = new THREE.Group();
     arm.position.set(side * (isFemale ? 1.14 : 1.28), 1.98, 0);
@@ -1187,7 +1164,6 @@ export function createCivilianModel(
     roughness: 0.78,
   });
 
-  // Grounding contact shadow + cyan rescue ring on cobblestone
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(1.1, 1.1),
     new THREE.MeshBasicMaterial({

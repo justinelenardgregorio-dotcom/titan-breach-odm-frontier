@@ -11,7 +11,7 @@ export const RegimentEmblem: React.FC<RegimentEmblemProps> = ({
   className = 'h-8 w-8',
 }) => {
   if (regiment === 'survey') {
-    // Wings of Freedom (Survey Corps / Scout Regiment)
+    // Wings of Freedom (Scout Regiment)
     return (
       <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
         <path
@@ -20,7 +20,6 @@ export const RegimentEmblem: React.FC<RegimentEmblemProps> = ({
           stroke="#64748b"
           strokeWidth="2.5"
         />
-        {/* Left & Right Blue Wings */}
         <path
           d="M14 18 C22 22 27 30 30 43 C23 41 17 35 14 27 Z"
           fill="#2563eb"
@@ -33,7 +32,6 @@ export const RegimentEmblem: React.FC<RegimentEmblemProps> = ({
           stroke="#93c5fd"
           strokeWidth="1.2"
         />
-        {/* Overlapping White Inner Wings */}
         <path
           d="M17 15 C24 19 29 27 32 39 C26 37 20 31 17 23 Z"
           fill="#f8fafc"
@@ -57,7 +55,6 @@ export const RegimentEmblem: React.FC<RegimentEmblemProps> = ({
           stroke="#fca5a5"
           strokeWidth="2.2"
         />
-        {/* Thorny golden stems */}
         <path
           d="M22 44 C26 35 30 28 24 20 M42 44 C38 35 34 28 40 20"
           fill="none"
@@ -65,7 +62,6 @@ export const RegimentEmblem: React.FC<RegimentEmblemProps> = ({
           strokeWidth="2.2"
           strokeLinecap="round"
         />
-        {/* Left & Right Crimson Roses */}
         <circle cx="23" cy="24" r="7.5" fill="#dc2626" stroke="#fecaca" strokeWidth="1.4" />
         <path
           d="M20 24 A3 3 0 1 1 26 24 A2 2 0 1 1 22 24"
@@ -84,26 +80,24 @@ export const RegimentEmblem: React.FC<RegimentEmblemProps> = ({
     );
   }
 
-  // Golden Unicorn (Military Police Brigade)
+  // Military Police Brigade (Golden Unicorn)
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <path
         d="M10 10 H54 V36 C54 49 32 58 32 58 C32 58 10 49 10 36 Z"
         fill="#064e3b"
-        stroke="#fbbf24"
-        strokeWidth="2.4"
+        stroke="#fcd34d"
+        strokeWidth="2.3"
       />
-      {/* Unicorn Horn */}
-      <path d="M35 20 L48 11 L39 23 Z" fill="#fde68a" />
-      {/* Unicorn Head & Flowing Mane */}
       <path
-        d="M21 46 C21 35 24 25 32 21 L42 25 L40 32 L33 32 C34 38 37 42 39 46 Z"
-        fill="#fbbf24"
-        stroke="#fef3c7"
-        strokeWidth="1.2"
+        d="M36 13 L25 22 L28 28 L22 39 L34 45 L42 36 L41 25 Z"
+        fill="#f8fafc"
+        stroke="#fbbf24"
+        strokeWidth="1.6"
         strokeLinejoin="round"
       />
-      <circle cx="36" cy="25" r="1.4" fill="#064e3b" />
+      <path d="M36 13 L45 7 L38 18 Z" fill="#fbbf24" />
+      <circle cx="34" cy="21" r="1.6" fill="#064e3b" />
     </svg>
   );
 };
